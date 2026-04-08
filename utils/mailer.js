@@ -1,20 +1,22 @@
 const nodemailer = require("nodemailer");
-require("dotenv").config();
+
+require("dotenv").config({ quiet: true });
 
 const transporter = nodemailer.createTransport({
-  service: "gmail", // 👈 IMPORTANT (host hatao)
+  service: "gmail",
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
 });
 
-transporter.verify((err, success) => {
-  if (err) {
-    console.log("❌ MAIL ERROR:", err);
-  } else {
-    console.log("✅ Mail server ready");
+transporter.verify((error) => {
+  if (error) {
+    console.log("Mail error:", error);
+    return;
   }
+
+  console.log("Mail server ready");
 });
 
 module.exports = transporter;
