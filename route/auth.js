@@ -16,6 +16,18 @@ const normalizeEmail = (email = "") => email.trim().toLowerCase();
 const isValidEmail = (email = "") =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+const getEmailErrorMessage = (error) => {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+    return "Email service is not configured on the server.";
+  }
+
+  if (error?.code === "EAUTH" || error?.responseCode === 535) {
+    return "Email service authentication failed. Update Gmail app password in server settings.";
+  }
+
+  return "Email send failed";
+};
+
 const generateOtp = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
@@ -360,7 +372,7 @@ router.post("/send-otp", async (req, res) => {
     return res.json({ success: true, message: "OTP sent" });
   } catch (err) {
     console.log("EMAIL ERROR:", err);
-    return res.json({ success: false, message: "Email send failed" });
+    return res.json({ success: false, message: getEmailErrorMessage(err) });
   }
 });
 
@@ -441,7 +453,7 @@ router.post("/forgot-password", async (req, res) => {
     return res.json({ success: true, message: "OTP sent to email" });
   } catch (err) {
     console.log(err);
-    return res.json({ success: false, message: "Server error" });
+    return res.json({ success: false, message: getEmailErrorMessage(err) });
   }
 });
 
