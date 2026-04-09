@@ -1,9 +1,9 @@
 const nodemailer = require("nodemailer");
-
-require("dotenv").config({ quiet: true });
+require("dotenv").config();
 
 const hasMailCredentials =
-  Boolean(process.env.EMAIL_USER) && Boolean(process.env.EMAIL_PASS);
+  Boolean(process.env.EMAIL_USER) &&
+  Boolean(process.env.EMAIL_PASS);
 
 const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -14,15 +14,14 @@ const transporter = nodemailer.createTransport({
 });
 
 if (!hasMailCredentials) {
-  console.log("Mail error: EMAIL_USER or EMAIL_PASS is missing in Backend/.env");
+  console.log("Mail error: EMAIL_USER or EMAIL_PASS missing");
 } else {
-  transporter.verify((error) => {
+  transporter.verify((error, success) => {
     if (error) {
       console.log("Mail error:", error);
-      return;
+    } else {
+      console.log("Mail server ready");
     }
-
-    console.log("Mail server ready");
   });
 }
 
