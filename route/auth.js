@@ -1,7 +1,7 @@
 const express = require("express");
 const dotenv = require("dotenv");
 const bcrypt = require("bcrypt");
-const transporter = require("../utils/mailer");
+const { sendMail, emailUser } = require("../utils/mailer");
 const supabase = require("../supabaseClient");
 const crypto = require("crypto");
 
@@ -25,11 +25,30 @@ const getEmailErrorMessage = (error) => {
     return "Email service authentication failed. Update Gmail app password in server settings.";
   }
 
+  if (["ECONNECTION", "ETIMEDOUT", "ESOCKET"].includes(error?.code)) {
+    return "Email server connection failed. Please try again.";
+  }
+
   return "Email send failed";
 };
 
 const generateOtp = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
+};
+
+const sendOtpEmail = async ({ to, otp, subject }) => {
+  const info = await sendMail({
+    from: `"PRide" <${emailUser}>`,
+    to,
+    subject,
+    html: `<h2>Your OTP is: ${otp}</h2><p>Valid for 5 minutes</p>`,
+  });
+
+  if (!info?.accepted?.length) {
+    throw new Error("EMAIL_NOT_ACCEPTED");
+  }
+
+  return info;
 };
 
 router.get("/profile", async (req, res) => {
@@ -362,16 +381,16 @@ router.post("/send-otp", async (req, res) => {
   };
 
   try {
-    await transporter.sendMail({
-      from: `"PRide" <${process.env.EMAIL_USER}>`,
+    await sendOtpEmail({
       to: normalizedEmail,
+      otp,
       subject: "PRide OTP Verification",
-      html: `<h2>Your OTP is: ${otp}</h2><p>Valid for 5 minutes</p>`,
     });
 
     return res.json({ success: true, message: "OTP sent" });
   } catch (err) {
     console.log("EMAIL ERROR:", err);
+    delete otpStore[normalizedEmail];
     return res.json({ success: false, message: getEmailErrorMessage(err) });
   }
 });
@@ -443,16 +462,16 @@ router.post("/forgot-password", async (req, res) => {
       purpose: "forgot-password",
     };
 
-    await transporter.sendMail({
-      from: `"PRide" <${process.env.EMAIL_USER}>`,
+    await sendOtpEmail({
       to: normalizedEmail,
+      otp,
       subject: "Reset Password OTP",
-      html: `<h2>Your OTP is: ${otp}</h2><p>Valid for 5 minutes</p>`,
     });
 
     return res.json({ success: true, message: "OTP sent to email" });
   } catch (err) {
     console.log(err);
+    delete otpStore[normalizedEmail];
     return res.json({ success: false, message: getEmailErrorMessage(err) });
   }
 });

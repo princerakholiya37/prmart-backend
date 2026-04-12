@@ -1,17 +1,51 @@
 const nodemailer = require("nodemailer");
 require("dotenv").config();
 
-const hasMailCredentials =
-  Boolean(process.env.EMAIL_USER) &&
-  Boolean(process.env.EMAIL_PASS);
+const emailUser = String(process.env.EMAIL_USER || "").trim();
+const emailPass = String(process.env.EMAIL_PASS || "").replace(/\s+/g, "");
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+const hasMailCredentials =
+  Boolean(emailUser) &&
+  Boolean(emailPass);
+
+const createTransporter = () =>
+  nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 50,
+    connectionTimeout: 15000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+    tls: {
+      servername: "smtp.gmail.com",
+    },
+    auth: {
+      user: emailUser,
+      pass: emailPass,
+    },
+  });
+
+let transporter = createTransporter();
+
+const isRetryableMailError = (error) =>
+  ["ECONNECTION", "ETIMEDOUT", "ESOCKET"].includes(error?.code);
+
+const sendMail = async (mailOptions) => {
+  try {
+    return await transporter.sendMail(mailOptions);
+  } catch (error) {
+    if (!isRetryableMailError(error)) {
+      throw error;
+    }
+
+    transporter.close();
+    transporter = createTransporter();
+    return transporter.sendMail(mailOptions);
+  }
+};
 
 if (!hasMailCredentials) {
   console.log("Mail error: EMAIL_USER or EMAIL_PASS missing");
@@ -25,4 +59,7 @@ if (!hasMailCredentials) {
   });
 }
 
-module.exports = transporter;
+module.exports = {
+  sendMail,
+  emailUser,
+};
